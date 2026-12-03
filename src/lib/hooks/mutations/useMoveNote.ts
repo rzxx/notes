@@ -63,7 +63,15 @@ export function useMoveNote() {
     },
     onError: (_error, variables, context) => {
       if (context?.snapshot) {
-        useTreeStore.getState().moveNode(variables.noteId, context.snapshot.oldParentId ?? null);
+        const { oldParentId, oldIndex } = context.snapshot;
+        const state = useTreeStore.getState();
+        const siblings =
+          oldParentId === null ? state.rootIds : (state.meta[oldParentId]?.childrenIds ?? []);
+        // Within-parent reorders already contain the optimistic note. Remove
+        // it before finding the sibling at its original insertion point.
+        const remaining = siblings.filter((id) => id !== variables.noteId);
+        const beforeId = oldIndex >= 0 ? (remaining[oldIndex] ?? null) : null;
+        state.moveNode(variables.noteId, oldParentId, { beforeId });
       }
       queryClient.invalidateQueries({ queryKey: queryKeys.notes.list(variables.previousParentId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.notes.list(variables.newParentId) });
